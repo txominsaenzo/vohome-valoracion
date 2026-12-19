@@ -322,6 +322,8 @@
     #informe-body .inf-price-lbl{letter-spacing:2px;font-size:10px}
     .inf-doc-box{border:1.5px solid var(--bdr);border-radius:10px;padding:12px;margin-top:8px;font-size:12px}
     .inf-doc-box img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:6px;margin-top:6px}
+    .inf-anexo-pag{padding:10px}
+    .inf-anexo-pag img{width:100%;max-height:none;object-fit:contain;margin-top:8px}
     .inf-doc-box .inf-doc-lbl{font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#00838F}
     .inf-grid{display:grid;grid-template-columns:1fr 1fr}
     .inf-cell{padding:6px 12px;border-bottom:1px solid var(--bdr);background:var(--surface);transition:background .3s,border-color .3s}
@@ -2335,18 +2337,12 @@ function generarInforme(){
 
     <!-- ANEXOS: FICHA, PLANO Y NOTA SIMPLE -->
     ${(S.fichaCatastro||S.plano||S.notaSimple||S.catastroDatos||(S.notaSimplePaginas&&S.notaSimplePaginas.length))?`<div class="inf-sec" style="page-break-before:always"><div class="inf-sec-hdr">Anexos</div></div>`
-      +(S.catastroDatos?sec('Ficha de Catastro (consulta)',
-          cell('Referencia catastral',S.catastroDatos.refcat||'—',true)+
-          cell('Dirección',((S.catastroDatos.tipovia||'')+' '+(S.catastroDatos.via||'')+' '+(S.catastroDatos.numero||'')).trim()||'—')+
-          cell('Planta / Puerta',((S.catastroDatos.planta||'')+' / '+(S.catastroDatos.puerta||'')))+
-          cell('Municipio',S.catastroDatos.municipio||'—')+
-          cell('Año de construcción',S.catastroDatos.anio||'—')+
-          cell('Superficie construida',S.catastroDatos.superficie?S.catastroDatos.superficie+' m²':'—')+
-          cell('Uso',S.catastroDatos.uso||'—')):'')
+      +(S.catastroDatos&&S.catastroDatos.lineas&&S.catastroDatos.lineas.length?sec('Ficha de Catastro (datos de la sede)',
+          cell('Datos descriptivos, parcela y construcción',S.catastroDatos.lineas.map(x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')).join('<br>'),true)):'')
       +bloqueDoc('Ficha de Catastro (documento)',S.fichaCatastro)
       +bloqueDoc('Plano de parcela',S.plano)
       +(S.notaSimplePaginas&&S.notaSimplePaginas.length
-          ? S.notaSimplePaginas.map((p,i)=>`<div class="inf-doc-box"><div class="inf-doc-lbl">Nota simple · página ${i+1}</div><img src="${p}" alt="Nota simple ${i+1}"/></div>`).join('')
+          ? S.notaSimplePaginas.map((p,i)=>`<div class="inf-doc-box inf-anexo-pag" style="${i>0?'page-break-before:always;':''}"><div class="inf-doc-lbl">Nota simple · página ${i+1}</div><img src="${p}" alt="Nota simple ${i+1}"/></div>`).join('')
           : bloqueDoc('Nota simple',S.notaSimple)):''}
 
     <div style="text-align:center;font-size:9px;color:var(--text-muted);padding:12px 0">

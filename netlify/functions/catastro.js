@@ -61,7 +61,19 @@ const imagenBase64 = async (url) => {
   return 'data:' + type + ';base64,' + buf.toString('base64');
 };
 
+// Líneas de texto de la ficha (datos descriptivos, parcela y construcción), tal como aparecen en la sede.
+function parseLineas(html) {
+  let t = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  t = t.replace(/<[^>]+>/g, '\n');
+  t = t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&aacute;/g, 'á').replace(/&eacute;/g, 'é').replace(/&iacute;/g, 'í').replace(/&oacute;/g, 'ó').replace(/&uacute;/g, 'ú').replace(/&ntilde;/g, 'ñ').replace(/&Ntilde;/g, 'Ñ');
+  const l = t.split('\n').map(x => x.trim()).filter(x => x && x !== '×' && x !== '+Info' && x !== 'copiar');
+  const ini = l.indexOf('DATOS DESCRIPTIVOS DEL INMUEBLE');
+  const fin = l.findIndex((x, i) => i > ini && /^Definición de superficie$/i.test(x));
+  if (ini < 0) return [];
+  return l.slice(ini, fin > 0 ? fin : ini + 80).filter(x => !/^Certificaciones|^Pulse sobre|^Correo|^No remitir|^Remitir/.test(x));
+}
 exports.parseFicha = parseFicha;
+exports.parseLineas = parseLineas;
 
 exports.handler = async (event) => {
   const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
@@ -81,6 +93,7 @@ exports.handler = async (event) => {
       return { statusCode: 404, headers, body: JSON.stringify({ error: 'La sede no devolvió la ficha. Revisa la referencia y los códigos.' }) };
     }
     const data = parseFicha(html);
+    data.lineas = parseLineas(html);
     data.refcat = rc;
 
     const plano = html.match(/id="ctl00_Contenido_ImgMapa"[^>]*src="([^"]+)"/i) || html.match(/src="([^"]*GeneraGraficoParcela[^"]+)"/i);
