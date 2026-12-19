@@ -85,12 +85,19 @@ exports.handler = async (event) => {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Faltan referencia, código de provincia (2 cifras) o de municipio (3 cifras)' }) };
   }
   try {
-    const url = FICHA + '&RefC=' + rc + '&RCCompleta=' + rc + '&del=' + del + '&mun=' + mun;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('La sede respondió ' + res.status);
-    const html = await res.text();
-    if (/OVCError|OVCErrorDatos/i.test(res.url || '') || !/Superficie construida|Año construcción/i.test(html)) {
-      return { statusCode: 404, headers, body: JSON.stringify({ error: 'La sede no devolvió la ficha. Revisa la referencia y los códigos.' }) };
+    // La sede usa a veces otro código de municipio que el INE (p. ej. Madrid: INE 079, Catastro 900).
+    // La referencia identifica el inmueble, así que si un código falla se prueba el 900.
+    const candidatos = [mun];
+    if (mun !== '900') candidatos.push('900');
+    let html = null;
+    for (const m of candidatos) {
+      const res = await fetch(FICHA + '&RefC=' + rc + '&RCCompleta=' + rc + '&del=' + del + '&mun=' + m);
+      if (!res.ok) throw new Error('La sede respondió ' + res.status);
+      const t = await res.text();
+      if (!/OVCError|OVCErrorDatos/i.test(res.url || '') && /Superficie construida|Año construcción/i.test(t)) { html = t; break; }
+    }
+    if (!html) {
+      return { statusCode: 404, headers, body: JSON.stringify({ error: 'La sede no devolvió la ficha. Revisa la referencia y el municipio.' }) };
     }
     const data = parseFicha(html);
     data.lineas = parseLineas(html);
