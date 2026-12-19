@@ -2247,11 +2247,6 @@ function generarInforme(){
     ${(()=>{ const t=document.getElementById('nota-titulares').value, f=document.getElementById('nota-finca').value, r=document.getElementById('nota-registro').value, sp=document.getElementById('nota-superficie').value, c=document.getElementById('nota-cargas').value;
       if(!(t||f||r||sp||c)) return ''; return sec('Datos registrales (nota simple)', cell('Titulares',t||'—',true)+cell('Finca registral',f||'—')+cell('Registro',r||'—')+cell('Superficie registral',sp?sp+' m²':'—')+cell('Cargas',c||'—',true)); })()}
 
-    <!-- FICHA CATASTRO Y NOTA SIMPLE -->
-    ${bloqueDoc('Ficha de Catastro',S.fichaCatastro)}
-    ${bloqueDoc('Plano de parcela',S.plano)}
-    ${bloqueDoc('Nota simple',S.notaSimple)}
-
     <!-- FOTO DE FACHADA -->
     ${S.fotoFachada?`<div class="inf-sec"><div class="inf-sec-hdr">Fotografía de la fachada</div><img src="${S.fotoFachada}" alt="Fachada" style="display:block;width:100%;max-height:320px;object-fit:cover;border-radius:6px"/></div>`:''}
 
@@ -2314,6 +2309,12 @@ function generarInforme(){
       <div class="inf-sec-hdr">Observaciones / Motivo de venta</div>
       <div style="padding:12px 14px;min-height:60px;font-size:13px;color:var(--text-muted)"> </div>
     </div>
+
+    <!-- ANEXOS: FICHA, PLANO Y NOTA SIMPLE -->
+    ${(S.fichaCatastro||S.plano||S.notaSimple)?`<div class="inf-sec" style="page-break-before:always"><div class="inf-sec-hdr">Anexos</div></div>`
+      +bloqueDoc('Ficha de Catastro',S.fichaCatastro)
+      +bloqueDoc('Plano de parcela',S.plano)
+      +bloqueDoc('Nota simple',S.notaSimple):''}
 
     <div style="text-align:center;font-size:9px;color:var(--text-muted);padding:12px 0">
       ${agencia} · VO/V.01 · ${fecha} · Documento de uso interno
