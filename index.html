@@ -551,7 +551,11 @@
       </div>
       <div class="card-body open">
         <input class="finput" type="text" id="v-refcat" placeholder="20 caracteres" maxlength="24" style="font-family:'JetBrains Mono',monospace;font-size:16px"/>
-        <div class="fhint">Introdúcela primero. Al completarla, la app consulta Catastro y rellena los datos de la finca.</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <div style="flex:1"><div class="flabel" style="margin-bottom:4px">Código provincia</div><input class="finput" type="text" id="v-del" placeholder="28" maxlength="2" inputmode="numeric"/></div>
+          <div style="flex:1"><div class="flabel" style="margin-bottom:4px">Código municipio</div><input class="finput" type="text" id="v-mun" placeholder="900" maxlength="3" inputmode="numeric"/></div>
+        </div>
+        <div class="fhint">Introdúcela primero, con los códigos de provincia (2 cifras) y de municipio (3 cifras). Madrid capital: 28 y 900. Al completarla, la app consulta la ficha y rellena los datos.</div>
         <button onclick="buscarCatastro()" style="width:100%;margin-top:8px;padding:9px;border-radius:9px;border:1.5px dashed var(--ibdr);background:transparent;color:var(--cyan);font-size:12px;font-weight:600;cursor:pointer">Buscar en Catastro</button>
       </div>
     </div>
@@ -1418,10 +1422,13 @@ function bloqueDoc(titulo,d){
 async function buscarCatastro(){
   const campo=document.getElementById('v-refcat');
   const rc=(campo.value||'').replace(/\s/g,'').toUpperCase();
+  const del=(document.getElementById('v-del').value||'').trim();
+  const mun=(document.getElementById('v-mun').value||'').trim();
   if(rc.length!==20) return;
+  if(!del || !mun){ showToast('Indica el código de provincia y de municipio'); return; }
   showToast('Consultando Catastro…');
   try{
-    const r=await fetch('/.netlify/functions/catastro?refcat='+encodeURIComponent(rc));
+    const r=await fetch('/.netlify/functions/catastro?refcat='+encodeURIComponent(rc)+'&del='+encodeURIComponent(del)+'&mun='+encodeURIComponent(mun));
     const d=await r.json();
     if(!r.ok) throw new Error(d.error||'error');
     const set=(id,v)=>{ const e=document.getElementById(id); if(e && v && !e.value) e.value=v; };
@@ -1431,7 +1438,9 @@ async function buscarCatastro(){
     const tv=document.getElementById('v-tipovia');
     if(tv && d.tipovia){ [...tv.options].forEach(o=>{ if(o.value.toLowerCase().startsWith(d.tipovia.toLowerCase())) tv.value=o.value; }); }
     if(d.plano){ S.plano={name:'plano-parcela.png',type:'image',data:d.plano}; }
+    if(d.fachada && !S.fotoFachada){ S.fotoFachada=d.fachada; mostrarFotoFachada(); }
     if(typeof updateSupTotal==='function') updateSupTotal();
+    scheduleSave();
     showToast('Datos de Catastro cargados');
   }catch(e){
     showToast('No se pudo consultar Catastro: '+e.message);
@@ -1502,7 +1511,7 @@ function toggleOtroField(selId, inputId){
   if(inp) inp.style.display = (sel && sel.value==='Otro') ? 'block' : 'none';
 }
 
-const FIELD_IDS = ['nota-titulares','nota-finca','nota-registro','nota-superficie','nota-cargas','v-suelo','v-suelo-otro','v-bano','v-bano-otro','ref-precio','ref-m2','v-provincia','v-municipio','v-via','v-tipovia','v-numero','v-bloque','v-escalera','v-planta','v-puerta','v-tipo','v-anio','v-refcat','v-orientacion','o-nombre','o-tel','o-email','o-notas','c-nombre','c-tel','c-email','c-notas','v-comunidad','v-derrama','v-derrama-motivo','v-ibi','v-construidos'];
+const FIELD_IDS = ['v-del','v-mun','nota-titulares','nota-finca','nota-registro','nota-superficie','nota-cargas','v-suelo','v-suelo-otro','v-bano','v-bano-otro','ref-precio','ref-m2','v-provincia','v-municipio','v-via','v-tipovia','v-numero','v-bloque','v-escalera','v-planta','v-puerta','v-tipo','v-anio','v-refcat','v-orientacion','o-nombre','o-tel','o-email','o-notas','c-nombre','c-tel','c-email','c-notas','v-comunidad','v-derrama','v-derrama-motivo','v-ibi','v-construidos'];
 
 function buildSnapshot(){
   const data = { fields:{}, rooms:JSON.parse(JSON.stringify(S.rooms)), adic:JSON.parse(JSON.stringify(S.adic)), orient:JSON.parse(JSON.stringify(S.orient)), coefs:{}, step:S.step,
