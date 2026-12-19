@@ -1377,8 +1377,27 @@ function onDocChange(ev,key){
   const file=ev.target.files && ev.target.files[0];
   if(file) procesarDoc(file,key);
 }
+async function renderPdfPaginas(file){
+  if(typeof pdfjsLib==='undefined') throw new Error('No se ha cargado el lector de PDF');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const buf=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  const pags=[];
+  for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i);
+    const vp=page.getViewport({scale:1.4});
+    const c=document.createElement('canvas'); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
+    await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    pags.push(c.toDataURL('image/jpeg',0.8));
+  }
+  return pags;
+}
 function procesarDoc(file,key){
-  if(key==='notaSimple' && file.type==='application/pdf') leerNotaSimple(file);
+  if(key==='notaSimple' && file.type==='application/pdf'){
+    leerNotaSimple(file);
+    renderPdfPaginas(file).then(p=>{ S.notaSimplePaginas=p; mostrarDoc(key); showToast('Nota simple preparada para el informe'); })
+      .catch(e=>showToast('No se pudo preparar la nota simple: '+e.message));
+  }
   const infoId = key==='fichaCatastro' ? 'v-doc-catastro-info' : 'v-doc-nota-info';
   const info=document.getElementById(infoId);
   if(file.type==='application/pdf'){
@@ -1411,6 +1430,7 @@ function mostrarDoc(key){
 }
 function quitarDoc(key){
   S[key]=null;
+  if(key==='notaSimple') S.notaSimplePaginas=null;
   mostrarDoc(key);
 }
 function bloqueDoc(titulo,d){
@@ -1452,6 +1472,7 @@ async function buscarCatastro(){
     set('v-construidos',d.superficie);
     const tv=document.getElementById('v-tipovia');
     if(tv && d.tipovia){ [...tv.options].forEach(o=>{ if(o.value.toLowerCase().startsWith(d.tipovia.toLowerCase())) tv.value=o.value; }); }
+    S.catastroDatos=d;
     if(d.plano){ S.plano={name:'plano-parcela.png',type:'image',data:d.plano}; }
     if(d.fachada && !S.fotoFachada){ S.fotoFachada=d.fachada; mostrarFotoFachada(); }
     if(typeof updateSupTotal==='function') updateSupTotal();
@@ -1533,7 +1554,8 @@ function buildSnapshot(){
   const data = { fields:{}, rooms:JSON.parse(JSON.stringify(S.rooms)), adic:JSON.parse(JSON.stringify(S.adic)), orient:JSON.parse(JSON.stringify(S.orient)), coefs:{}, step:S.step,
     baseM2:S.baseM2, refPrecio:S.refPrecio, refM2:S.refM2, fotoFachada:S.fotoFachada||null,
     fichaCatastro:S.fichaCatastro?{name:S.fichaCatastro.name,type:S.fichaCatastro.type,data:S.fichaCatastro.type==='image'?S.fichaCatastro.data:null}:null,
-    notaSimple:S.notaSimple?{name:S.notaSimple.name,type:S.notaSimple.type,data:S.notaSimple.type==='image'?S.notaSimple.data:null}:null };
+    notaSimple:S.notaSimple?{name:S.notaSimple.name,type:S.notaSimple.type,data:S.notaSimple.type==='image'?S.notaSimple.data:null}:null,
+    catastroDatos:S.catastroDatos||null, notaSimplePaginas:S.notaSimplePaginas||null };
   FIELD_IDS.forEach(id=>{ const el=document.getElementById(id); if(el) data.fields[id]=el.value; });
   Object.keys(COEFS).forEach(k=>{
     const sels=[...document.querySelectorAll('#seg-'+k+' .seg-btn.sel')].map(b=>[...b.parentElement.children].indexOf(b));
@@ -1546,6 +1568,7 @@ function applySnapshot(data){
   if(!data) return false;
   FIELD_IDS.forEach(id=>{ const el=document.getElementById(id); if(el&&data.fields&&data.fields[id]!==undefined) el.value=data.fields[id]; });
   if(data.fields && data.fields['v-mun']!==undefined){ cargarMunicipios(data.fields['v-mun']); }
+  S.catastroDatos=data.catastroDatos||null; S.notaSimplePaginas=data.notaSimplePaginas||null;
   if(data.rooms){ S.rooms=JSON.parse(JSON.stringify(data.rooms)); ROOM_DEFS.forEach(d=>{ if(!S.rooms[d.key]) S.rooms[d.key]=d.multi?[]:[{w:'',l:''}]; renderRoomInstances(d.key); }); }
   S.adic = data.adic ? JSON.parse(JSON.stringify(data.adic)) : {};
   refreshAdicUI();
@@ -2311,10 +2334,20 @@ function generarInforme(){
     </div>
 
     <!-- ANEXOS: FICHA, PLANO Y NOTA SIMPLE -->
-    ${(S.fichaCatastro||S.plano||S.notaSimple)?`<div class="inf-sec" style="page-break-before:always"><div class="inf-sec-hdr">Anexos</div></div>`
-      +bloqueDoc('Ficha de Catastro',S.fichaCatastro)
+    ${(S.fichaCatastro||S.plano||S.notaSimple||S.catastroDatos||(S.notaSimplePaginas&&S.notaSimplePaginas.length))?`<div class="inf-sec" style="page-break-before:always"><div class="inf-sec-hdr">Anexos</div></div>`
+      +(S.catastroDatos?sec('Ficha de Catastro (consulta)',
+          cell('Referencia catastral',S.catastroDatos.refcat||'—',true)+
+          cell('Dirección',((S.catastroDatos.tipovia||'')+' '+(S.catastroDatos.via||'')+' '+(S.catastroDatos.numero||'')).trim()||'—')+
+          cell('Planta / Puerta',((S.catastroDatos.planta||'')+' / '+(S.catastroDatos.puerta||'')))+
+          cell('Municipio',S.catastroDatos.municipio||'—')+
+          cell('Año de construcción',S.catastroDatos.anio||'—')+
+          cell('Superficie construida',S.catastroDatos.superficie?S.catastroDatos.superficie+' m²':'—')+
+          cell('Uso',S.catastroDatos.uso||'—')):'')
+      +bloqueDoc('Ficha de Catastro (documento)',S.fichaCatastro)
       +bloqueDoc('Plano de parcela',S.plano)
-      +bloqueDoc('Nota simple',S.notaSimple):''}
+      +(S.notaSimplePaginas&&S.notaSimplePaginas.length
+          ? S.notaSimplePaginas.map((p,i)=>`<div class="inf-doc-box"><div class="inf-doc-lbl">Nota simple · página ${i+1}</div><img src="${p}" alt="Nota simple ${i+1}"/></div>`).join('')
+          : bloqueDoc('Nota simple',S.notaSimple)):''}
 
     <div style="text-align:center;font-size:9px;color:var(--text-muted);padding:12px 0">
       ${agencia} · VO/V.01 · ${fecha} · Documento de uso interno
