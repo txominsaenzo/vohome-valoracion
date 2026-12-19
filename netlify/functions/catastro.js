@@ -48,7 +48,8 @@ function parseFicha(html) {
 const absoluta = (src) => {
   const s = src.replace(/&amp;/g, '&');
   if (/^https?:/i.test(s)) return s;
-  return SEDE + '/CYCBienInmueble/' + s.replace(/^(\.\.\/)+/, '');
+  if (s.startsWith('../')) return SEDE + '/' + s.replace(/^(\.\.\/)+/, '');
+  return SEDE + '/CYCBienInmueble/' + s.replace(/^\/+/, '');
 };
 
 const imagenBase64 = async (url) => {
