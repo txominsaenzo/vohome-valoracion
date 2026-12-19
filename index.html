@@ -23,6 +23,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="municipios.js"></script>
   <style>
     /* ══ VARIABLES ══ */
     :root{
@@ -552,10 +553,10 @@
       <div class="card-body open">
         <input class="finput" type="text" id="v-refcat" placeholder="20 caracteres" maxlength="24" style="font-family:'JetBrains Mono',monospace;font-size:16px"/>
         <div style="display:flex;gap:8px;margin-top:8px">
-          <div style="flex:1"><div class="flabel" style="margin-bottom:4px">Código provincia</div><input class="finput" type="text" id="v-del" placeholder="28" maxlength="2" inputmode="numeric"/></div>
-          <div style="flex:1"><div class="flabel" style="margin-bottom:4px">Código municipio</div><input class="finput" type="text" id="v-mun" placeholder="900" maxlength="3" inputmode="numeric"/></div>
+          <div style="flex:1"><div class="flabel" style="margin-bottom:4px">Provincia</div><select class="finput" id="v-del" onchange="cargarMunicipios()"></select></div>
+          <div style="flex:1"><div class="flabel" style="margin-bottom:4px">Municipio</div><select class="finput" id="v-mun" onchange="buscarCatastro()"></select></div>
         </div>
-        <div class="fhint">Introdúcela primero, con los códigos de provincia (2 cifras) y de municipio (3 cifras). Madrid capital: 28 y 900. Al completarla, la app consulta la ficha y rellena los datos.</div>
+        <div class="fhint">Elige la provincia y el municipio (datos oficiales del INE), luego escribe la referencia. Al completarla, la app consulta la ficha y rellena los datos.</div>
         <button onclick="buscarCatastro()" style="width:100%;margin-top:8px;padding:9px;border-radius:9px;border:1.5px dashed var(--ibdr);background:transparent;color:var(--cyan);font-size:12px;font-weight:600;cursor:pointer">Buscar en Catastro</button>
       </div>
     </div>
@@ -1419,6 +1420,20 @@ function bloqueDoc(titulo,d){
 }
 
 /* ══ BÚSQUEDA AUTOMÁTICA EN CATASTRO AL INTRODUCIR LA REFERENCIA ══ */
+function cargarProvincias(){
+  const sel=document.getElementById('v-del');
+  if(!sel||!window.PROVINCIAS) return;
+  sel.innerHTML='<option value="">— Provincia —</option>'+window.PROVINCIAS.map(([c,n])=>`<option value="${c}">${n}</option>`).join('');
+  cargarMunicipios();
+}
+function cargarMunicipios(keep){
+  const prov=document.getElementById('v-del').value;
+  const sel=document.getElementById('v-mun');
+  const prev=keep!==undefined?keep:sel.value;
+  const lista=(window.MUNICIPIOS||[]).filter(m=>m[0]===prov).sort((a,b)=>a[2].localeCompare(b[2],'es'));
+  sel.innerHTML='<option value="">— Municipio —</option>'+lista.map(m=>`<option value="${m[1]}">${m[2]}</option>`).join('');
+  if(prev && lista.some(m=>m[1]===prev)) sel.value=prev;
+}
 async function buscarCatastro(){
   const campo=document.getElementById('v-refcat');
   const rc=(campo.value||'').replace(/\s/g,'').toUpperCase();
@@ -1447,6 +1462,7 @@ async function buscarCatastro(){
   }
 }
 document.addEventListener('DOMContentLoaded',()=>{
+  cargarProvincias();
   const c=document.getElementById('v-refcat');
   if(c){ c.addEventListener('change',buscarCatastro); c.addEventListener('blur',buscarCatastro); }
   if(c){ c.addEventListener('input',()=>{ if(c.value.replace(/\s/g,'').length===20) buscarCatastro(); }); }
@@ -1529,6 +1545,7 @@ function buildSnapshot(){
 function applySnapshot(data){
   if(!data) return false;
   FIELD_IDS.forEach(id=>{ const el=document.getElementById(id); if(el&&data.fields&&data.fields[id]!==undefined) el.value=data.fields[id]; });
+  if(data.fields && data.fields['v-mun']!==undefined){ cargarMunicipios(data.fields['v-mun']); }
   if(data.rooms){ S.rooms=JSON.parse(JSON.stringify(data.rooms)); ROOM_DEFS.forEach(d=>{ if(!S.rooms[d.key]) S.rooms[d.key]=d.multi?[]:[{w:'',l:''}]; renderRoomInstances(d.key); }); }
   S.adic = data.adic ? JSON.parse(JSON.stringify(data.adic)) : {};
   refreshAdicUI();
